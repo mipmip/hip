@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -252,5 +253,165 @@ func TestWizardViewAndFooter(t *testing.T) {
 	}
 	if !strings.Contains(m.footerText(), "n: new repo") {
 		t.Fatalf("footer missing new repo hint: %q", m.footerText())
+	}
+}
+
+func wizardOwnerModel(t *testing.T, n, height int) *Model {
+	t.Helper()
+	m, _ := newTestModel(t)
+	m.width = 100
+	m.height = height
+	w := testWizard(wizardOwner, m.providers[0], "", "")
+	for i := 0; i < n; i++ {
+		w.owners = append(w.owners, fmt.Sprintf("owner-%02d", i))
+	}
+	m.wizard = w
+	return m
+}
+
+func TestWizardOwnerWindowBounds(t *testing.T) {
+	m := wizardOwnerModel(t, 0, 20)
+	w := m.wizard
+	if first, last := m.applyWizardOwnerWindow(w); first != 0 || last != 0 {
+		t.Fatalf("empty window = %d,%d, want 0,0", first, last)
+	}
+
+	m = wizardOwnerModel(t, 5, 20)
+	w = m.wizard
+	if first, last := m.applyWizardOwnerWindow(w); first != 0 || last != 5 {
+		t.Fatalf("short list window = %d,%d, want 0,5", first, last)
+	}
+
+	m = wizardOwnerModel(t, 60, 20)
+	w = m.wizard
+	if first, last := m.applyWizardOwnerWindow(w); first != 0 || last != 11 {
+		t.Fatalf("long list window = %d,%d, want 0,11", first, last)
+	}
+	w.ownerCursor = 59
+	if first, last := m.applyWizardOwnerWindow(w); first != 49 || last != 60 {
+		t.Fatalf("end window = %d,%d, want 49,60", first, last)
+	}
+}
+
+func TestWizardOwnerViewFitsHeight(t *testing.T) {
+	m := wizardOwnerModel(t, 60, 20)
+	view := m.wizardView()
+	if got := strings.Count(view, "\n") + 1; got != 20 {
+		t.Fatalf("owner view height = %d, want 20", got)
+	}
+	if !strings.Contains(view, "New repository") {
+		t.Fatalf("owner view lost its title:\n%s", view)
+	}
+	if !strings.Contains(view, "owner-00") {
+		t.Fatalf("owner view does not show the first owner:\n%s", view)
+	}
+	if strings.Contains(view, "owner-59") {
+		t.Fatalf("owner view shows a row beyond the window:\n%s", view)
+	}
+}
+
+func TestWizardOwnerUnknownHeightRendersAll(t *testing.T) {
+	m := wizardOwnerModel(t, 60, 0)
+	view := m.wizardView()
+	if !strings.Contains(view, "owner-00") || !strings.Contains(view, "owner-59") {
+		t.Fatalf("unknown height should render every owner:\n%s", view)
+	}
+}
+
+func TestWizardOwnerOffsetResetsOnEntry(t *testing.T) {
+	m, _ := newTestModel(t)
+	m.height = 20
+	w := testWizard(wizardProvider, nil, "", "")
+	w.ownerOffset = 7
+	m.wizard = w
+	m.handleWizardKey(key("enter"))
+	if w.step != wizardOwner || w.ownerOffset != 0 || w.ownerCursor != 0 {
+		t.Fatalf("entry state = step %d offset %d cursor %d, want owner/0/0", w.step, w.ownerOffset, w.ownerCursor)
+	}
+}
+
+func TestWizardOwnerCursorClamps(t *testing.T) {
+	m := wizardOwnerModel(t, 3, 20)
+	w := m.wizard
+	m.handleWizardKey(key("up"))
+	if w.ownerCursor != 0 {
+		t.Fatalf("up at first owner = %d, want 0", w.ownerCursor)
+	}
+	m.handleWizardKey(key("down"))
+	m.handleWizardKey(key("down"))
+	m.handleWizardKey(key("down"))
+	if w.ownerCursor != 2 {
+		t.Fatalf("down past last owner = %d, want 2", w.ownerCursor)
+	}
+}
+
+func TestWizardOwnerJumpAndPaging(t *testing.T) {
+	m := wizardOwnerModel(t, 60, 20)
+	w := m.wizard
+	steps := []struct {
+		key  string
+		want int
+	}{
+		{"G", 59},
+		{"g", 0},
+		{"ctrl+f", 11},
+		{"ctrl+b", 0},
+		{"ctrl+d", 5},
+		{"ctrl+u", 0},
+		{"pgdown", 11},
+		{"pgup", 0},
+	}
+	for _, step := range steps {
+		m.handleWizardKey(key(step.key))
+		if w.ownerCursor != step.want {
+			t.Fatalf("%s: cursor = %d, want %d", step.key, w.ownerCursor, step.want)
+		}
+		first, last := m.applyWizardOwnerWindow(w)
+		if w.ownerCursor < first || w.ownerCursor >= last {
+			t.Fatalf("%s: cursor %d outside window %d-%d", step.key, w.ownerCursor, first, last)
+		}
+	}
+}
+
+func TestCenterBoxClampsToHeight(t *testing.T) {
+	m, _ := newTestModel(t)
+	m.width = 80
+	m.height = 10
+	view := centerBox(m, strings.Repeat("line\n", 30))
+	if got := strings.Count(view, "\n") + 1; got != 10 {
+		t.Fatalf("clamped box height = %d, want 10", got)
+	}
+	if first, _, _ := strings.Cut(view, "\n"); !strings.Contains(first, "╭") {
+		t.Fatalf("clamped box lost its top border: %q", first)
+	}
+}
+
+func TestWizardOwnerErrorKeepsFooter(t *testing.T) {
+	m := wizardOwnerModel(t, 60, 20)
+	m.wizard.err = "boom"
+	view := m.wizardView()
+	if got := strings.Count(view, "\n") + 1; got != 20 {
+		t.Fatalf("error view height = %d, want 20", got)
+	}
+	if !strings.Contains(view, "esc: cancel") {
+		t.Fatalf("error view lost the footer:\n%s", view)
+	}
+	if !strings.Contains(view, "error: boom") {
+		t.Fatalf("error view lost the error:\n%s", view)
+	}
+}
+
+func TestWizardOwnerPopupIntegration(t *testing.T) {
+	m := wizardOwnerModel(t, 60, 51)
+	view := m.wizardView()
+	if got := strings.Count(view, "\n") + 1; got != 51 {
+		t.Fatalf("popup view height = %d, want 51", got)
+	}
+	lines := strings.Split(view, "\n")
+	if !strings.Contains(lines[2], "New repository") {
+		t.Fatalf("title is not at the top of the popup: %q", lines[:3])
+	}
+	if !strings.Contains(view, "owner-00") {
+		t.Fatalf("popup does not show the first owner:\n%s", view)
 	}
 }

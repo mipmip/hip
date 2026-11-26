@@ -71,6 +71,7 @@ type wizard struct {
 	providerCursor int
 	owner          string
 	ownerCursor    int
+	ownerOffset    int
 	owners         []string
 
 	name      textinput.Model
@@ -143,6 +144,7 @@ func (m *Model) newRepo() (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		w.step = wizardOwner
+		w.ownerOffset = 0
 		return m, nil
 	}
 	w.step = wizardProvider
@@ -189,6 +191,7 @@ func (m *Model) handleWizardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				w.owners = []string{w.provider.Username}
 			}
 			w.ownerCursor = 0
+			w.ownerOffset = 0
 			w.owner = ""
 			w.step = wizardOwner
 		}
@@ -197,13 +200,21 @@ func (m *Model) handleWizardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case wizardOwner:
 		switch msg.String() {
 		case "up", "k":
-			if w.ownerCursor > 0 {
-				w.ownerCursor--
-			}
+			w.ownerCursor--
 		case "down", "j":
-			if w.ownerCursor < len(w.owners)-1 {
-				w.ownerCursor++
-			}
+			w.ownerCursor++
+		case "g":
+			w.ownerCursor = 0
+		case "G":
+			w.ownerCursor = len(w.owners) - 1
+		case "ctrl+f", "pgdown":
+			w.ownerCursor += m.wizardOwnerPage(w)
+		case "ctrl+b", "pgup":
+			w.ownerCursor -= m.wizardOwnerPage(w)
+		case "ctrl+d":
+			w.ownerCursor += max(1, m.wizardOwnerPage(w)/2)
+		case "ctrl+u":
+			w.ownerCursor -= max(1, m.wizardOwnerPage(w)/2)
 		case "enter":
 			if len(w.owners) == 0 {
 				w.err = "no owners available"
@@ -212,7 +223,10 @@ func (m *Model) handleWizardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			w.owner = w.owners[w.ownerCursor]
 			w.step = wizardName
 			w.name.Focus()
+			return m, nil
 		}
+		w.clampOwnerCursor()
+		m.applyWizardOwnerWindow(w)
 		return m, nil
 
 	case wizardName:
@@ -515,6 +529,51 @@ func (m *Model) selectCreatedRepo(p *config.Provider, repo provider.Repo) {
 	m.clampCursor()
 }
 
+// wizardOwnerChrome counts the lines that surround the scrolling owner rows:
+// the box border and padding, the title, the Owner heading, the blank line and
+// footer, and any error text.
+func (m *Model) wizardOwnerChrome(w *wizard) int {
+	chrome := 9
+	if w.err != "" {
+		chrome += 2 + strings.Count(w.err, "\n")
+	}
+	return chrome
+}
+
+// wizardOwnerPage returns the number of owner rows that fit in the modal body,
+// or the whole list when the terminal height is unknown.
+func (m *Model) wizardOwnerPage(w *wizard) int {
+	if m.height <= 0 {
+		return len(w.owners)
+	}
+	visible := m.height - m.wizardOwnerChrome(w)
+	if visible < 1 {
+		visible = 1
+	}
+	return visible
+}
+
+// applyWizardOwnerWindow recomputes and stores the wizard's owner offset for the
+// current cursor and owner list, returning the [first, last) slice bounds.
+func (m *Model) applyWizardOwnerWindow(w *wizard) (first, last int) {
+	w.ownerOffset, first, last = window(w.ownerCursor, w.ownerOffset, m.height, m.wizardOwnerChrome(w), len(w.owners))
+	return first, last
+}
+
+// clampOwnerCursor keeps the highlighted owner inside the list.
+func (w *wizard) clampOwnerCursor() {
+	if len(w.owners) == 0 {
+		w.ownerCursor = 0
+		return
+	}
+	if w.ownerCursor < 0 {
+		w.ownerCursor = 0
+	}
+	if w.ownerCursor >= len(w.owners) {
+		w.ownerCursor = len(w.owners) - 1
+	}
+}
+
 func (m *Model) wizardView() string {
 	w := m.wizard
 	if w == nil {
@@ -538,11 +597,12 @@ func (m *Model) wizardView() string {
 		b.WriteString("\nup/down: choose  enter: next  esc: cancel")
 	case wizardOwner:
 		b.WriteString("Owner\n")
-		for i, owner := range w.owners {
+		first, last := m.applyWizardOwnerWindow(w)
+		for i := first; i < last; i++ {
 			if i == w.ownerCursor {
-				b.WriteString("> " + owner + "\n")
+				b.WriteString("> " + w.owners[i] + "\n")
 			} else {
-				b.WriteString("  " + owner + "\n")
+				b.WriteString("  " + w.owners[i] + "\n")
 			}
 		}
 		b.WriteString("\nup/down: choose  enter: next  esc: cancel")

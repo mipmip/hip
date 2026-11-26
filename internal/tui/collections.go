@@ -268,6 +268,11 @@ func (m *Model) pickerView() string {
 // terminal size is known.
 func centerBox(m *Model, body string) string {
 	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(1, 2).Render(body)
+	if m.height > 0 {
+		if lines := strings.Split(box, "\n"); len(lines) > m.height {
+			box = strings.Join(lines[:m.height], "\n")
+		}
+	}
 	if m.width > 0 && m.height > 0 {
 		return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
 	}

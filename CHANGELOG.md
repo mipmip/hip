@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The create-repository wizard scrolls a long owner list, so the first owners stay
+  reachable in short terminals and tmux popups.
+
 ## [2.1.0] - 2026-11-13
 
 ### Added
