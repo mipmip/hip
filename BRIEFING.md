@@ -6,7 +6,8 @@
 ## 1. Purpose
 
 HIP controls an ever-growing portfolio of git projects spread across
-multiple git providers (GitHub, Codeberg, GitLab today; Bitbucket later). It
+multiple git providers (GitHub, Codeberg, GitLab and Tangled today; Bitbucket
+later). It
 gives a **uniform on-disk directory structure**, a **browsable TUI** for
 discovering and cloning repos, and a **headless CLI** for cron-driven backup
 syncing. Configuration plus cacheable remote data form a single source of
@@ -26,15 +27,15 @@ truth.
 
 - Code search.
 - tmux config generator (structure is enough for PoC; generator is later).
-- Providers beyond GitHub, Codeberg and GitLab (design leaves room; do not
-  build Bitbucket etc. yet).
+- Providers beyond GitHub, Codeberg, GitLab and Tangled (design leaves room;
+  do not build Bitbucket etc. yet).
 
 ## 4. Decisions (locked)
 
 | Topic       | Decision                                                          |
 |-------------|-------------------------------------------------------------------|
 | Language    | Go, Bubble Tea (+ bubbles, lipgloss) for the TUI                  |
-| Providers   | GitHub, Codeberg (Forgejo/Gitea), GitLab                         |
+| Providers   | GitHub, Codeberg (Forgejo/Gitea), GitLab, Tangled                 |
 | Auth        | Reuse `gh` / `glab` CLIs; PAT via env var fallback for CLI/cron   |
 | Sync mode   | Clone missing + fast-forward pull existing (working trees)        |
 | Cache       | Plain JSON file per provider under `~/.cache/hip/`             |
@@ -74,7 +75,8 @@ Available data fields:
 | `.RepoLower`  | Repo name lowercased                      | `foo`                |
 
 Example: GitHub org `TechNative-B-V` repo `foo` → `~/gh.technative-b-v/foo`.
-Provider short codes: `gh` (GitHub), `cb` (Codeberg), `gl` (GitLab).
+Provider short codes: `gh` (GitHub), `cb` (Codeberg), `gl` (GitLab), `tg`
+(Tangled).
 
 ## 6. Configuration
 
@@ -93,7 +95,7 @@ search_strategy: fuzzy
 
 providers:
   - name: github-personal          # unique key
-    type: github                   # github | codeberg | gitlab
+    type: github                   # github | codeberg | gitlab | tangled
     short: gh                       # path prefix
     username: mipmip                # REQUIRED: your own login on this provider
     api_url: https://api.github.com # override for GHE
@@ -126,12 +128,29 @@ providers:
     auth:
       cli: glab                     # reuse glab token when present
       env: HIP_GITLAB_TOKEN      # PAT fallback (headless/cron)
+
+  - name: tangled-alice            # one entry per AT Protocol handle
+    type: tangled
+    short: tg
+    username: alice.tngl.sh        # the handle
+    knot: knot1.tangled.sh         # knot for new repos; this is the default
+    knot_ssh_ports:                # SSH port per self-hosted knot; default 2222
+      knot.example.org: 22
+    auth:
+      cli: tangled                 # create via the official CLI's login
+      env: HIP_TANGLED_TOKEN       # fallback: AT Protocol app password
 ```
 
 - Auth resolution order per provider: configured `cli` token → `env` PAT →
   error with a clear message.
 - Codeberg uses the Forgejo/Gitea REST API; GitLab uses the v4 REST API
   (respect group/subgroup nesting for owners).
+- Tangled is an AT Protocol forge. Listing, details and README go over XRPC
+  to the public index (`api.tangled.org`) and the hosting knot, with no auth.
+  Clone URLs follow the knot that hosts each repo. Creating runs `tangled repo
+  create` when `auth.cli: tangled` is set and the CLI is installed (log in once
+  with `tangled auth login <handle>`); otherwise HIP uses the app password from
+  `auth.env`. Private repos and owner discovery are not supported.
 
 ## 7. Cache
 

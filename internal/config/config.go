@@ -20,6 +20,7 @@ const (
 	ProviderGitHub   ProviderType = "github"
 	ProviderCodeberg ProviderType = "codeberg"
 	ProviderGitLab   ProviderType = "gitlab"
+	ProviderTangled  ProviderType = "tangled"
 )
 
 // DefaultClonePatternTpl is the default clone-path Go text/template applied when
@@ -155,7 +156,9 @@ type Provider struct {
 	// IncludeArchived controls whether archived repos are listed; default false.
 	IncludeArchived *bool `yaml:"include_archived"`
 	// IncludeForks controls whether fork repos are listed; default true.
-	IncludeForks *bool `yaml:"include_forks"`
+	IncludeForks *bool          `yaml:"include_forks"`
+	Knot         string         `yaml:"knot"`
+	KnotSSHPorts map[string]int `yaml:"knot_ssh_ports"`
 }
 
 // CloneVCSFor resolves the version-control tool used to clone a repository:
@@ -368,6 +371,9 @@ func (c *Config) applyDefaults() error {
 			b := true
 			p.IncludeForks = &b
 		}
+		if p.Type == ProviderTangled && p.Knot == "" {
+			p.Knot = DefaultTangledKnot
+		}
 	}
 	return nil
 }
@@ -414,7 +420,7 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("provider %q: missing required field \"type\"", p.Name)
 		}
 		if !p.Type.valid() {
-			return fmt.Errorf("provider %q: unknown type %q (want github, codeberg or gitlab)", p.Name, p.Type)
+			return fmt.Errorf("provider %q: unknown type %q (want github, codeberg, gitlab or tangled)", p.Name, p.Type)
 		}
 		if p.Short == "" {
 			return fmt.Errorf("provider %q: missing required field \"short\"", p.Name)
@@ -424,6 +430,9 @@ func (c *Config) Validate() error {
 		}
 		if err := validCloneVCS(p.CloneVCS, true); err != nil {
 			return fmt.Errorf("provider %q: clone_vcs: %w", p.Name, err)
+		}
+		if err := validTangledFields(p); err != nil {
+			return err
 		}
 		for _, rule := range p.VCSRules {
 			if _, err := path.Match(rule.Match, "a/b"); err != nil {
@@ -487,9 +496,42 @@ func validCloneVCS(v string, allowEmpty bool) error {
 
 func (t ProviderType) valid() bool {
 	switch t {
-	case ProviderGitHub, ProviderCodeberg, ProviderGitLab:
+	case ProviderGitHub, ProviderCodeberg, ProviderGitLab, ProviderTangled:
 		return true
 	default:
 		return false
 	}
+}
+
+const (
+	DefaultTangledKnot    = "knot1.tangled.sh"
+	DefaultTangledSSHPort = 2222
+)
+
+func validTangledFields(p *Provider) error {
+	if p.Type != ProviderTangled {
+		if p.Knot != "" {
+			return fmt.Errorf("provider %q: field \"knot\" is only valid for type tangled", p.Name)
+		}
+		if len(p.KnotSSHPorts) > 0 {
+			return fmt.Errorf("provider %q: field \"knot_ssh_ports\" is only valid for type tangled", p.Name)
+		}
+		return nil
+	}
+	for host, port := range p.KnotSSHPorts {
+		if strings.TrimSpace(host) == "" {
+			return fmt.Errorf("provider %q: knot_ssh_ports: empty knot host", p.Name)
+		}
+		if port < 1 || port > 65535 {
+			return fmt.Errorf("provider %q: knot_ssh_ports: knot %q has invalid port %d (want 1-65535)", p.Name, host, port)
+		}
+	}
+	return nil
+}
+
+func (p *Provider) TangledSSHPort(knot string) int {
+	if port, ok := p.KnotSSHPorts[knot]; ok {
+		return port
+	}
+	return DefaultTangledSSHPort
 }

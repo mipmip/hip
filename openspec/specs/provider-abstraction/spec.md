@@ -60,7 +60,8 @@ The system SHALL construct the correct provider client from a provider's
 
 #### Scenario: Known type resolves
 
-- **WHEN** building a provider of type `github`, `codeberg` or `gitlab`
+- **WHEN** building a provider of type `github`, `codeberg`, `gitlab` or
+  `tangled`
 - **THEN** the corresponding client is returned
 
 #### Scenario: Unknown type errors
@@ -111,7 +112,7 @@ the provider-agnostic `Repo` model.
 - **THEN** it returns a `Repo` populated with owner, name, clone URLs, web URL, default branch and visibility
 
 #### Scenario: All providers implement creation
-- **WHEN** the default provider registry builds GitHub, GitLab or Codeberg
+- **WHEN** the default provider registry builds GitHub, GitLab, Codeberg or Tangled
 - **THEN** each client implements repository creation
 
 #### Scenario: Creation failure is returned

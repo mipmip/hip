@@ -97,3 +97,17 @@ providers:
     # to true if you want to be able to browse archived repos / forks in the TUI.
     include_archived: false      # default false
     include_forks: true          # default true
+
+  # Tangled (tangled.org) account. One entry per AT Protocol handle.
+  # - name: tangled-alice
+  #   type: tangled
+  #   short: tg
+  #   username: alice.tngl.sh    # your AT Protocol handle
+  #   # knot: host where new repositories are created. Default knot1.tangled.sh.
+  #   knot: knot1.tangled.sh
+  #   # knot_ssh_ports: SSH port per self-hosted knot; unlisted knots use 2222.
+  #   knot_ssh_ports:
+  #     knot.example.org: 22
+  #   auth:
+  #     cli: tangled             # creates repos via the official CLI (tangled auth login <handle>)
+  #     env: HIP_TANGLED_TOKEN   # fallback: an AT Protocol app password

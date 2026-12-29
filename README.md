@@ -1,9 +1,9 @@
 # HIP
 
 **Hub Is Plural.** HIP is a multi-provider git portfolio manager: a uniform
-on-disk layout for all your git repos across GitHub, Codeberg/Forgejo and
-GitLab, a TUI to browse and clone them, and a cron-friendly CLI (`hip`) to keep
-backup clones in sync.
+on-disk layout for all your git repos across GitHub, Codeberg/Forgejo, GitLab
+and Tangled, a TUI to browse and clone them, and a cron-friendly CLI (`hip`) to
+keep backup clones in sync.
 
 > Status: PoC / alpha base. See [BRIEFING.md](./BRIEFING.md) for the full
 > design and [CLAUDE.md](./CLAUDE.md) for the build guide. The roadmap lives in
@@ -31,6 +31,35 @@ nix flake check        # build + tests
 
 Configuration lives in `~/.config/hip/config.yaml`; cached repo metadata in
 `~/.cache/hip/`.
+
+## Tangled
+
+[Tangled](https://tangled.org) is a git forge on the AT Protocol. Add one
+provider entry per handle:
+
+```yaml
+providers:
+  - name: tangled-alice
+    type: tangled
+    short: tg
+    username: alice.tngl.sh
+    knot: knot1.tangled.sh
+    knot_ssh_ports:
+      knot.example.org: 22
+    auth:
+      cli: tangled
+      env: HIP_TANGLED_TOKEN
+```
+
+- Listing needs no credentials. Clone URLs follow the knot that hosts each
+  repo; a self-hosted knot uses the SSH port from `knot_ssh_ports`, or 2222.
+- `knot` is where new repositories are created; it defaults to
+  `knot1.tangled.sh`.
+- To create repositories, install the official CLI (nixpkgs `tangled-cli`) and
+  log in once with `tangled auth login alice.tngl.sh`. Without the CLI, HIP
+  falls back to an AT Protocol app password in `HIP_TANGLED_TOKEN`.
+- New repositories are public; choose public in the create wizard. Pushing
+  needs your SSH key registered on Tangled.
 
 ## Navigation
 

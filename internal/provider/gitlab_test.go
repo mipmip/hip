@@ -180,7 +180,7 @@ func TestGitLabDefaultBase(t *testing.T) {
 
 func TestNewDefaultRegistryBuildsAllTypes(t *testing.T) {
 	reg := NewDefaultRegistry()
-	for _, ty := range []config.ProviderType{config.ProviderGitHub, config.ProviderCodeberg, config.ProviderGitLab} {
+	for _, ty := range []config.ProviderType{config.ProviderGitHub, config.ProviderCodeberg, config.ProviderGitLab, config.ProviderTangled} {
 		p, err := reg.Build(&config.Provider{Type: ty})
 		if err != nil {
 			t.Fatalf("build %q: %v", ty, err)

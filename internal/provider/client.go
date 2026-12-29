@@ -138,6 +138,8 @@ func createPermissionHint(kind config.ProviderType, visibility string) string {
 		return "GitLab token needs the `api` scope to create projects"
 	case config.ProviderCodeberg:
 		return "Codeberg token needs the `write:repository` scope to create repositories"
+	case config.ProviderTangled:
+		return "Tangled needs a valid AT Protocol app password in auth.env that may create repositories on the configured knot"
 	default:
 		return ""
 	}
@@ -175,6 +177,9 @@ func NewDefaultRegistry() *Registry {
 	})
 	reg.Register(config.ProviderGitLab, func(p *config.Provider) (Provider, error) {
 		return NewGitLab(*p, nil), nil
+	})
+	reg.Register(config.ProviderTangled, func(p *config.Provider) (Provider, error) {
+		return NewTangled(*p, nil), nil
 	})
 	return reg
 }

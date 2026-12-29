@@ -1,0 +1,1 @@
+{"cid":"bafyreiaaaa","defaultBranch":"main","knot":"knot1.tangled.sh","uri":"at://did:plc:repoone/org.tangled.repo.manifest/self","value":{"$type":"org.tangled.repo.manifest","contributionPolicy":"anyone","createdAt":"2026-05-10T20:43:19.000000Z","declaration":{"name":"testy","owner":"did:plc:owneralice"},"description":"a test repo","topics":["go","cli"]}}

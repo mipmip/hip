@@ -9,9 +9,10 @@ context: |
   uniform on-disk layout, a TUI to browse/clone, and a cron-friendly
   CLI to sync backups. Full briefing: BRIEFING.md.
 
-  Providers: GitHub (gh), Codeberg/Forgejo (cb), GitLab (gl).
+  Providers: GitHub (gh), Codeberg/Forgejo (cb), GitLab (gl), Tangled (tg).
   Auth: reuse gh/glab CLIs; PAT via env var fallback for CLI/cron;
-  Codeberg is env-PAT first (HIP_<PROVIDER>_TOKEN).
+  Codeberg is env-PAT first (HIP_<PROVIDER>_TOKEN). Tangled reads without
+  auth and creates via the tangled CLI, app password as fallback.
 
   Stack: Go + Bubble Tea (bubbles, lipgloss) for the TUI. Packaged
   with Nix flakes (plain nix, no flake-utils, multi-arch). VCS is jj;
@@ -37,7 +38,7 @@ context: |
   The `multiplex` mode clones-if-needed then runs a shell-safe
   `switch_command` (clone-path fields plus {{.Target}}); it runs a user
   command, not the "tmux generator" non-goal.
-  Non-goals: code search, tmux generator, providers beyond the three.
+  Non-goals: code search, tmux generator, providers beyond the four.
 
   Tickets: beans (milestone titles prefixed 01, 02, ...). Testing:
   thorough unit + e2e; coverage gate >=70% overall, >=80% core logic.

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Tangled (tangled.org) provider: list, browse, sync and create repositories
+  per AT Protocol handle. Creating goes through the official `tangled` CLI
+  when `auth.cli: tangled` is set, with an app password in `auth.env` as
+  fallback. New config fields `knot` and `knot_ssh_ports`.
+
 ### Fixed
 
 - The create-repository wizard scrolls a long owner list, so the first owners stay
